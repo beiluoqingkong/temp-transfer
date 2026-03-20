@@ -1,0 +1,36 @@
+上机后第一件事:
+export MACA_PATH=/opt/maca
+export CUDA_PATH=$MACA_PATH/tools/cu-bridge
+export CUCC_PATH=$MACA_PATH/tools/cu-bridge
+
+1.
+/data/vector_db/luzheng/wcuda/_deps/raft/cpp/include/raft/matrix/detail/
+这个目录下改select_warpsort.cuh，这里面有block_kernel的逻辑
+
+2.
+/data/vector_db/luzheng/wcuda/_deps/raft/wcuda
+这个目录下有一个build.sh，跑之前先确认http服务打开没!!!!!：
+(
+lsof -i :8001
+如果没有打开，那就开一下这个服务:  python3 -m http.server 8001 > http_server.log 2>&1 &
+)
+然后运行./build.sh ,它会同步并解析当前目录下的依赖库到/data/vector_db/luzheng/wcuda/_deps/raft/cpp/build/_deps中，所以记得这个build目录要先存在(就是你改完别名后记得创一个新的build)
+
+（然后就进入依赖构建过程了，时间稍长，但是会重新构建你block_kernel更改的逻辑）
+
+3.
+/data/vector_db/luzheng/wcuda/_deps/raft/cpp/build
+这个目录开始构建测试：  cmake --build . --target MATRIX_BENCH -j$(nproc)
+运行测试： /opt/maca/bin/mcTracer ./bench/prims/MATRIX_BENCH --benchmark_filter="BlockKernel.*float.*uint32_t"
+（产出1）
+
+4.
+/data/vector_db/luzheng/wcuda/_deps/raft/cpp/bench/prims/matrix
+这个目录下更改block_kernel_benchmark.cu，这里面有两个测试，注释了其中一个，前面跑了一个，这里跑另一个，所以注释换一下。
+
+5.
+重复3.的过程（产出2）这时候就有两个trace的json产出了
+
+6.
+一个version就完成了，将/data/vector_db/luzheng/wcuda/_deps/raft/cpp/build这个build改一个别名mv build build-yourversion，然后记得创建一个新的mkdir build
+如果有新的version就重新从1.开始
